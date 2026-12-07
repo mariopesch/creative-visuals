@@ -6,6 +6,9 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   allowedDevOrigins: ["192.168.0.186", "192.168.2.173"],
+  experimental: {
+    agentUpgrade: "security",
+  },
   // `npm run build:ios` and the GitHub Pages workflow export static files into out/.
   // The normal build stays a server build so `npm run start` keeps working for workshops.
   ...(process.env.LICHTWERK_EXPORT === "1" ? { output: "export" as const } : {}),
