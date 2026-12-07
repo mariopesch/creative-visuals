@@ -5,6 +5,7 @@ import { aspectRatio, useProject } from "@/lib/store";
 import { useRuntime } from "@/lib/runtime";
 import { renderStage, type View } from "@/lib/render";
 import { dist, finishStroke, hitTest } from "@/lib/geometry";
+import { setLivePointer, type PointerState } from "@/lib/pointer";
 import type { Point, Project, RuntimeOverride } from "@/lib/types";
 
 interface StageProps {
@@ -20,7 +21,14 @@ interface StageProps {
   /** Strokes to mark with a dashed frame (selected timeline row) */
   highlightIds?: string[];
   /** Use these instead of the stores (output window). */
-  source?: () => { project: Project; overrides: Record<string, RuntimeOverride>; running: boolean; pausedAt?: number | null };
+  source?: () => {
+    project: Project;
+    overrides: Record<string, RuntimeOverride>;
+    running: boolean;
+    pausedAt?: number | null;
+    /** the editor's drawing finger, mirrored into the output window */
+    pointer?: PointerState | null;
+  };
   /** inset in px that must stay free (e.g. under the top bar) – not used for the projection itself */
   className?: string;
 }
@@ -116,6 +124,20 @@ export default function Stage({ view, interaction, onTap, onTwoFingers, onLongPr
           };
       const st = useProject.getState();
       const activeGroup = data.project.groups.find((g) => g.id === st.activeGroupId);
+      let pointer: PointerState;
+      if (p.source) {
+        pointer = p.source().pointer ?? { cursor: null, draft: null };
+      } else {
+        const drawing = p.interaction === "draw";
+        pointer = {
+          cursor: drawing ? cursor.current : null,
+          cursorColor: st.tool === "eraser" ? "#FFFFFF" : activeGroup?.color,
+          draft: drawing ? draft.current : null,
+          draftColor: activeGroup?.color,
+        };
+        // the output window shows the finger too
+        setLivePointer(pointer);
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       renderStage(ctx, {
         project: data.project,
@@ -128,14 +150,17 @@ export default function Stage({ view, interaction, onTap, onTwoFingers, onLongPr
         now: data.pausedAt ?? Date.now(),
         selectedId: p.highlightId ?? (p.view === "effects" ? st.selectedStrokeId : null),
         highlightIds: p.highlightIds,
-        draft: draft.current,
-        draftColor: activeGroup?.color,
-        cursor: p.interaction === "draw" ? cursor.current : null,
-        cursorColor: st.tool === "eraser" ? "#FFFFFF" : activeGroup?.color,
+        draft: pointer.draft,
+        draftColor: pointer.draftColor,
+        cursor: pointer.cursor,
+        cursorColor: pointer.cursorColor,
       });
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (!props.current.source) setLivePointer({ cursor: null, draft: null });
+    };
   }, []);
 
   const toPoint = (e: React.PointerEvent): Point => {

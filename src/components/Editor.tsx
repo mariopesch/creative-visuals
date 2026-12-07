@@ -10,6 +10,7 @@ import TimelineDock from "./TimelineDock";
 import { useSensors } from "@/lib/sensors";
 import { BUTTONS, normaliseKey } from "@/lib/program";
 import { openChannel, type SyncMessage } from "@/lib/sync";
+import { livePointer } from "@/lib/pointer";
 import type { Mode } from "@/lib/types";
 import Stage from "./Stage";
 import { Palette, ToolRail } from "./DrawTools";
@@ -52,9 +53,19 @@ function useRuntimeDriver() {
   useEffect(() => {
     // program clock
     let raf = 0;
+    let sentPointer = 0;
+    let pointerAt = 0;
     const loop = () => {
       raf = requestAnimationFrame(loop);
       if (useRuntime.getState().running) interpreter.tick(Date.now());
+      // drawing finger -> output window, at most ~30 times a second
+      const now = Date.now();
+      if (livePointer.rev !== sentPointer && now - pointerAt >= 33 && useRuntime.getState().outputConnected) {
+        sentPointer = livePointer.rev;
+        pointerAt = now;
+        const { cursor, cursorColor, draft, draftColor } = livePointer;
+        ch.post({ type: "pointer", pointer: { cursor, cursorColor, draft: draft ? draft.slice() : null, draftColor } });
+      }
     };
     raf = requestAnimationFrame(loop);
 

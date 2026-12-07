@@ -1,6 +1,7 @@
 "use client";
 
 import type { Project, RuntimeOverride } from "./types";
+import type { PointerState } from "./pointer";
 import { ExternalDisplay, isNativeApp, isNativeOutput } from "./externalDisplay";
 
 /**
@@ -15,6 +16,7 @@ export type SyncMessage =
   | { type: "project"; project: Project }
   | { type: "runtime"; running: boolean; overrides: Record<string, RuntimeOverride>; pausedAt?: number | null }
   | { type: "sensors"; values: Record<string, number> }
+  | { type: "pointer"; pointer: PointerState }
   | { type: "key"; key: string };
 
 export const CHANNEL_NAME = "lichtwerk";

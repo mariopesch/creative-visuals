@@ -8,12 +8,19 @@ import { normaliseKey } from "@/lib/program";
 import { openChannel, type SyncMessage } from "@/lib/sync";
 import { initLang, useT } from "@/lib/i18n";
 import { isNativeOutput } from "@/lib/externalDisplay";
+import type { PointerState } from "@/lib/pointer";
 import type { Project, RuntimeOverride } from "@/lib/types";
 
 /** The projector window: only light, no interface. Controlled by the editor via BroadcastChannel. */
 export default function OutputView() {
   const t = useT();
-  const data = useRef<{ project: Project; overrides: Record<string, RuntimeOverride>; running: boolean; pausedAt?: number | null } | null>(null);
+  const data = useRef<{
+    project: Project;
+    overrides: Record<string, RuntimeOverride>;
+    running: boolean;
+    pausedAt?: number | null;
+    pointer?: PointerState | null;
+  } | null>(null);
   const post = useRef<(m: SyncMessage) => void>(() => {});
   const [ready, setReady] = useState(false);
   const [hint, setHint] = useState(true);
@@ -31,6 +38,9 @@ export default function OutputView() {
           break;
         case "runtime":
           data.current = { ...data.current, running: m.running, overrides: m.overrides, pausedAt: m.pausedAt };
+          break;
+        case "pointer":
+          data.current = { ...data.current, pointer: m.pointer };
           break;
         case "sensors":
           useSensors.getState().setAll(m.values);
