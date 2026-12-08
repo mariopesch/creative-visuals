@@ -6,9 +6,10 @@ import { t } from "./i18n";
 import { layerOrder, uid } from "./geometry";
 import { emptyProgram } from "./timeline";
 import { migrateProject, type StoredProject } from "./migrate";
+import { pruneMedia } from "./media";
 
 export { layerOrder };
-import type { Aspect, Group, Mode, Project, Stroke } from "./types";
+import type { Aspect, Group, MediaAsset, Mode, Project, Stroke } from "./types";
 
 const STORAGE_KEY = "lichtwerk.project.v1";
 
@@ -106,6 +107,8 @@ interface ProjectState {
 
   selectStroke: (id: string | null) => void;
   setProgram: (program: unknown) => void;
+  /** add a picture / GIF / video (its file is already in IndexedDB, see `media.ts`) */
+  addMedia: (m: MediaAsset) => void;
 }
 
 export const useProject = create<ProjectState>((set, get) => {
@@ -131,6 +134,8 @@ export const useProject = create<ProjectState>((set, get) => {
       const stored = loadStoredProject();
       const project = stored ? migrateProject(stored) : { ...createDefaultProject(), program: emptyProgram() };
       set({ project, hydrated: true, activeGroupId: project.groups[1]?.id ?? project.groups[0]?.id ?? null });
+      // files of earlier projects ("Neues Projekt", import) are cleaned up once the app is open
+      setTimeout(() => void pruneMedia(get().project), 3000);
     },
     replaceProject: (imported) => {
       const p = migrateProject(imported);
@@ -207,5 +212,6 @@ export const useProject = create<ProjectState>((set, get) => {
 
     selectStroke: (id) => set({ selectedStrokeId: id }),
     setProgram: (program) => update((p) => ({ ...p, program })),
+    addMedia: (m) => update((p) => ({ ...p, media: [...(p.media ?? []).filter((x) => x.id !== m.id), m] })),
   };
 });

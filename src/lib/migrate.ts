@@ -176,6 +176,7 @@ export function migrateProject(stored: StoredProject): Project {
     groups: stored.groups,
     strokes: stored.strokes,
     program: loopStartShows(migrateProgram(migrateStaticEffects(stored))),
+    ...(stored.media?.length ? { media: stored.media } : {}),
   };
 }
 

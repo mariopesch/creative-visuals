@@ -161,6 +161,7 @@ export function settingsSummary(
   const parts: string[] = [];
   if (uses.has("text")) parts.push(p.text ? `"${short(p.text, 14)}"` : t("param.text.empty"));
   if (uses.has("source")) parts.push(p.source === CLOCK ? "🕒" : "⏱");
+  if (uses.has("media")) parts.push(p.media ? "🖼" : t("param.media.empty"));
   if (uses.has("speed") && p.speed !== undefined && p.speed !== 1) {
     const s = SPEEDS.find((x) => x.value === p.speed);
     parts.push(s?.icon || (s ? t(s.key) : `${p.speed}×`));

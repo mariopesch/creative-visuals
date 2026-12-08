@@ -81,6 +81,8 @@ export function parseParams(v: unknown): EffectParams {
   if (amount !== undefined) p.amount = Math.min(1, Math.max(0, amount));
   const level = finite(r.level);
   if (level !== undefined) p.level = Math.min(1, Math.max(0, level));
+  if (typeof r.media === "string" && r.media) p.media = r.media.slice(0, 40);
+  if (r.fit === "contain") p.fit = "contain";
   return p;
 }
 
@@ -98,6 +100,8 @@ export function cleanParams(p: EffectParams | undefined): EffectParams {
   if (p.value !== undefined) out.value = p.value;
   if (p.amount !== undefined && p.amount !== 0.5) out.amount = p.amount;
   if (p.level !== undefined) out.level = p.level;
+  if (p.media) out.media = p.media;
+  if (p.fit) out.fit = p.fit;
   return out;
 }
 

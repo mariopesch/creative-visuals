@@ -261,39 +261,41 @@ function EffectEditor({ clip, group, onPatch }: { clip: Clip; group?: Group; onP
         </div>
       </div>
 
-      <div className="section" role="group" aria-label={t("effects.color")}>
-        <div className="swatches">
-          {PICK_COLORS.map((c) => (
-            <button
-              key={c.value}
-              className={`sw-color${c.value === "#000000" ? " sw-black" : ""}${clip.color === c.value ? " on" : ""}`}
-              style={{ background: c.value }}
-              aria-label={t(c.key)}
-              aria-pressed={clip.color === c.value}
-              onClick={() => onPatch({ color: c.value })}
-            />
-          ))}
-          {SPECIAL_COLORS.map((c) => (
-            <button
-              key={c.value}
-              className={`sw-color${clip.color === c.value ? " on" : ""}`}
-              style={{
-                background:
-                  c.value === "rainbow"
-                    ? RAINBOW
-                    : c.value === "group"
-                      ? group?.color
-                      : "repeating-linear-gradient(45deg,#FF6B5E 0 6px,#5C9DFF 6px 12px,#7CF29A 12px 18px)",
-                border: c.value === "group" ? "2px dashed #0b0c0e" : undefined,
-              }}
-              aria-label={t(c.key)}
-              title={t(c.key)}
-              aria-pressed={clip.color === c.value}
-              onClick={() => onPatch({ color: c.value as ColorSpec })}
-            />
-          ))}
+      {!effectDef(clip.effect)?.noColor && (
+        <div className="section" role="group" aria-label={t("effects.color")}>
+          <div className="swatches">
+            {PICK_COLORS.map((c) => (
+              <button
+                key={c.value}
+                className={`sw-color${c.value === "#000000" ? " sw-black" : ""}${clip.color === c.value ? " on" : ""}`}
+                style={{ background: c.value }}
+                aria-label={t(c.key)}
+                aria-pressed={clip.color === c.value}
+                onClick={() => onPatch({ color: c.value })}
+              />
+            ))}
+            {SPECIAL_COLORS.map((c) => (
+              <button
+                key={c.value}
+                className={`sw-color${clip.color === c.value ? " on" : ""}`}
+                style={{
+                  background:
+                    c.value === "rainbow"
+                      ? RAINBOW
+                      : c.value === "group"
+                        ? group?.color
+                        : "repeating-linear-gradient(45deg,#FF6B5E 0 6px,#5C9DFF 6px 12px,#7CF29A 12px 18px)",
+                  border: c.value === "group" ? "2px dashed #0b0c0e" : undefined,
+                }}
+                aria-label={t(c.key)}
+                title={t(c.key)}
+                aria-pressed={clip.color === c.value}
+                onClick={() => onPatch({ color: c.value as ColorSpec })}
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <EffectSettings effect={clip.effect} params={clip.params ?? {}} onChange={(p) => onPatch({ params: cleanParams(p) })} />
 

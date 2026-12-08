@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
+import { useProject } from "@/lib/store";
+import { addMediaFile, MediaError } from "@/lib/media";
 import { effectDef, PICK_COLORS } from "@/lib/palette";
 import { AMOUNTS, BRIGHTNESS, CLOCK, DIRECTIONS, SIZES, SPEEDS, TIMER } from "@/lib/params";
 import type { ColorSpec, EffectParams, EffectType } from "@/lib/types";
@@ -35,6 +37,19 @@ export default function EffectSettings({
   return (
     <div className="fx-settings">
       {hint && <p className="fx-hint">{t(hint)}</p>}
+
+      {uses.has("media") && <MediaParam value={params.media} onPick={(media) => set({ media })} />}
+
+      {uses.has("fit") && (
+        <Row label={t("param.fit")}>
+          <Opt on={params.fit !== "contain"} onClick={() => set({ fit: undefined })}>
+            {t("param.fit.cover")}
+          </Opt>
+          <Opt on={params.fit === "contain"} onClick={() => set({ fit: "contain" })}>
+            {t("param.fit.contain")}
+          </Opt>
+        </Row>
+      )}
 
       {uses.has("text") && (
         <div className="section">
@@ -157,6 +172,67 @@ function Opt({ on, onClick, title, children }: { on: boolean; onClick: () => voi
     <button role="radio" aria-checked={on} className={on ? "on" : ""} onClick={onClick} title={title}>
       {children}
     </button>
+  );
+}
+
+/** The project's pictures, GIFs and videos, plus a button to add one from the device. */
+function MediaParam({ value, onPick }: { value?: string; onPick: (id: string) => void }) {
+  const t = useT();
+  const media = useProject((s) => s.project.media);
+  const addMedia = useProject((s) => s.addMedia);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<MediaError["reason"] | null>(null);
+
+  const add = async (file: File) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const asset = await addMediaFile(file);
+      addMedia(asset);
+      onPick(asset.id);
+    } catch (e) {
+      setError(e instanceof MediaError ? e.reason : "broken");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="section">
+      <p className="lbl">{t("param.media")}</p>
+      <div className="fx-media">
+        {(media ?? []).map((m) => (
+          <button
+            key={m.id}
+            className={`fx-media-item${m.id === value ? " on" : ""}`}
+            aria-pressed={m.id === value}
+            title={m.name}
+            aria-label={m.name}
+            onClick={() => onPick(m.id)}
+          >
+            {m.thumb ? <img src={m.thumb} alt="" /> : <span aria-hidden="true">{m.kind === "video" ? "🎬" : "🖼"}</span>}
+            {m.kind !== "image" && <span className="fx-media-kind">{m.kind === "gif" ? "GIF" : "▶"}</span>}
+          </button>
+        ))}
+        <button className="fx-media-item fx-media-add" disabled={busy} onClick={() => fileRef.current?.click()}>
+          {busy ? "…" : "+"}
+          <span>{t(busy ? "param.media.loading" : "param.media.add")}</span>
+        </button>
+      </div>
+      {error && <p className="fx-hint">{t(`param.media.error.${error}`)}</p>}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*,video/*"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void add(f);
+        }}
+      />
+    </div>
   );
 }
 

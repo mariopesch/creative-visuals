@@ -2,6 +2,7 @@ import { labelPoint, layerOrder, pathLength, pointAlong, bounds } from "./geomet
 import { EFFECTS, hash01, hashString, resolveColor, type EffectDef } from "./palette";
 import { CLOCK } from "./params";
 import * as fx from "./fx";
+import { mediaFrame } from "./media";
 import type { EffectParams, EffectType, Point, Project, RuntimeOverride, Stroke } from "./types";
 
 export type View = "draw" | "effects" | "light";
@@ -44,6 +45,9 @@ const DEFS = new Map<EffectType, EffectDef>(EFFECTS.map((e) => [e.value, e]));
 const NO_PARAMS: EffectParams = {};
 
 const STAGGER = 0.3; // seconds between strokes for "one by one"
+
+/** `now` of the frame being drawn (videos sync once per frame) */
+let frameNow = 0;
 
 function toPx(p: Point, w: number, h: number) {
   return { x: p.x * w, y: p.y * h };
@@ -263,6 +267,9 @@ function drawEffect(
     case "graph":
       fx.graph(args());
       break;
+    case "media":
+      drawMedia(ctx, s, r, w, h, lw);
+      break;
 
     case "glow": {
       const pulse = 0.72 + 0.28 * Math.sin(t * 2.4);
@@ -349,6 +356,43 @@ function drawEffect(
   ctx.restore();
 }
 
+/**
+ * "Bild & Video": the picture fills the shape (clipped to it), or the box
+ * around an open line. Without a picture chosen yet: a faint outline and 🖼.
+ */
+function drawMedia(ctx: CanvasRenderingContext2D, s: Stroke, r: Resolved, w: number, h: number, lw: number) {
+  const b = bounds(s.points);
+  const pad = s.closed ? 0 : lw * 3;
+  const x = b.minX * w - pad;
+  const y = b.minY * h - pad;
+  const bw = (b.maxX - b.minX) * w + pad * 2;
+  const bh = (b.maxY - b.minY) * h + pad * 2;
+  const id = r.params.media;
+  if (!id) {
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = lw;
+    tracePath(ctx, s, w, h);
+    ctx.stroke();
+    ctx.globalAlpha = 0.6;
+    ctx.font = `${Math.round(Math.max(14, Math.min(bw, bh, h * 0.2) * 0.4))}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("🖼", x + bw / 2, y + bh / 2);
+    return;
+  }
+  const f = mediaFrame(id, r.t, r.params.speed ?? 1, frameNow);
+  if (!f || !f.width || !f.height) return;
+  ctx.beginPath();
+  if (s.closed) tracePath(ctx, s, w, h);
+  else ctx.rect(x, y, bw, bh);
+  ctx.clip();
+  const k = r.params.fit === "contain" ? Math.min(bw / f.width, bh / f.height) : Math.max(bw / f.width, bh / f.height);
+  const dw = f.width * k;
+  const dh = f.height * k;
+  ctx.globalAlpha = 1;
+  ctx.drawImage(f.image, x + (bw - dw) / 2, y + (bh - dh) / 2, dw, dh);
+}
+
 function drawBadge(ctx: CanvasRenderingContext2D, s: Stroke, nr: number, color: string, w: number, h: number, selected: boolean) {
   const p = toPx(labelPoint(s), w, h);
   const r = Math.max(9, h * 0.016);
@@ -395,6 +439,7 @@ function dimLayer(ctx: CanvasRenderingContext2D): CanvasRenderingContext2D | nul
 /** Draw the whole stage. The context must already be scaled to CSS pixels. */
 export function renderStage(ctx: CanvasRenderingContext2D, o: RenderOptions) {
   const { width: w, height: h, project } = o;
+  frameNow = o.now;
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, w, h);

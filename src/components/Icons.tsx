@@ -435,6 +435,19 @@ export const EFFECT_PREVIEW: Record<EffectType, () => ReactElement> = {
       </rect>
     </svg>
   ),
+  media: () => (
+    <svg viewBox="0 0 56 34" aria-hidden="true">
+      <clipPath id="lw-media">
+        <rect x="12" y="4" width="32" height="26" rx="3" />
+      </clipPath>
+      <g clipPath="url(#lw-media)">
+        <rect x="12" y="4" width="32" height="26" fill="#5C9DFF" fillOpacity="0.35" />
+        <circle cx="35" cy="11" r="3" fill="#FFD98A" />
+        <path d="M12 30l10-12 7 8 5-5 10 9z" fill="#7CF29A" fillOpacity="0.85" />
+      </g>
+      <rect x="12" y="4" width="32" height="26" rx="3" fill="none" stroke={W} strokeWidth="2" />
+    </svg>
+  ),
   graph: () => (
     <svg viewBox="0 0 56 34" fill="none" aria-hidden="true">
       <rect x="8" y="4" width="40" height="26" rx="3" stroke={L} strokeOpacity="0.4" strokeWidth="1.5" />

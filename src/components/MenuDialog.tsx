@@ -6,6 +6,7 @@ import { useLang, useT, type Lang } from "@/lib/i18n";
 import { openOutputWindow } from "@/lib/sync";
 import { stopProgram, useRuntime } from "@/lib/runtime";
 import { ExternalDisplay, isNativeApp } from "@/lib/externalDisplay";
+import { importMedia, projectWithMedia } from "@/lib/media";
 import type { Aspect, Project } from "@/lib/types";
 import Dialog from "./Dialog";
 
@@ -19,8 +20,9 @@ export default function MenuDialog({ onClose }: { onClose: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmNew, setConfirmNew] = useState(false);
 
-  const exportProject = () => {
-    const p = useProject.getState().project;
+  const exportProject = async () => {
+    // pictures and videos go into the file, so the project works on another device
+    const p = await projectWithMedia(useProject.getState().project);
     const blob = new Blob([JSON.stringify(p, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -31,8 +33,9 @@ export default function MenuDialog({ onClose }: { onClose: () => void }) {
 
   const importProject = async (file: File) => {
     try {
-      const p = JSON.parse(await file.text()) as Project;
-      if (p.version !== 1 || !Array.isArray(p.strokes) || !Array.isArray(p.groups)) throw new Error("invalid");
+      const parsed = JSON.parse(await file.text()) as Project;
+      if (parsed.version !== 1 || !Array.isArray(parsed.strokes) || !Array.isArray(parsed.groups)) throw new Error("invalid");
+      const p = await importMedia(parsed);
       stopProgram();
       useProject.getState().replaceProject(p);
       onClose();
@@ -102,7 +105,7 @@ export default function MenuDialog({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="row">
-        <button className="ghost" onClick={exportProject}>
+        <button className="ghost" onClick={() => void exportProject()}>
           {t("menu.export")}
         </button>
         <button className="ghost" onClick={() => fileRef.current?.click()}>

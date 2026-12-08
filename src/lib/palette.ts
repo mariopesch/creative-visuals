@@ -65,6 +65,8 @@ export interface EffectDef {
   maxSpeed?: number;
   /** shown under the settings, e.g. how to feed a data effect with sensor values in code */
   hint?: TKey;
+  /** the effect ignores the light colour (pictures and videos bring their own) */
+  noColor?: boolean;
 }
 
 type ParamKey = keyof EffectParams;
@@ -73,7 +75,7 @@ const fx = (
   value: EffectType,
   category: EffectCategory,
   extra: ParamKey[] = [],
-  more: Partial<Pick<EffectDef, "dirs" | "maxSpeed" | "hint">> & { base?: ParamKey[] } = {},
+  more: Partial<Pick<EffectDef, "dirs" | "maxSpeed" | "hint" | "noColor">> & { base?: ParamKey[] } = {},
 ): EffectDef => ({
   value,
   key: `effect.${value}` as TKey,
@@ -82,6 +84,7 @@ const fx = (
   dirs: more.dirs,
   maxSpeed: more.maxSpeed,
   hint: more.hint,
+  noColor: more.noColor,
 });
 
 const H: Direction[] = ["right", "left"];
@@ -100,6 +103,7 @@ export const EFFECTS: EffectDef[] = [
   fx("heartbeat", "light"),
   fx("off", "light", [], { base: [] }),
   fx("fill", "area", [], { base: ["speed", "brightness"] }),
+  fx("media", "area", ["media", "fit"], { base: ["speed", "brightness"], noColor: true }),
   fx("radial", "area"),
   fx("level", "area", [], { base: ["speed", "brightness"], dirs: ["up", "down", "right", "left"], hint: "hint.level" }),
   fx("stripes", "area", ["color2"], { dirs: HV }),

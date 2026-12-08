@@ -56,6 +56,7 @@ export type EffectType =
   | "number"
   | "level"
   | "graph"
+  | "media"
   | "off";
 
 /** A colour choice: a CSS colour, or a special value resolved per stroke. */
@@ -72,6 +73,19 @@ export interface Project {
   strokes: Stroke[];
   /** Blockly workspace state (serialisation JSON). */
   program: unknown | null;
+  /** pictures, GIFs and videos for the "Bild & Video" effect; the files themselves are in IndexedDB (`media.ts`) */
+  media?: MediaAsset[];
+}
+
+export type MediaKind = "image" | "gif" | "video";
+
+/** A picture, GIF or video the kids added. Only this description lives in the project. */
+export interface MediaAsset {
+  id: string;
+  name: string;
+  kind: MediaKind;
+  /** small JPEG preview as data URL ("" if none could be made) */
+  thumb: string;
 }
 
 /** What a running program sets on a stroke. `since` is an epoch timestamp (ms). */
@@ -109,6 +123,10 @@ export interface EffectParams {
   level?: number;
   /** set by a "Verbinde … → Kurve" link: recent values, 0..1, oldest first */
   series?: number[];
+  /** for the "media" effect: id of a `MediaAsset` */
+  media?: string;
+  /** for the "media" effect: "contain" shows the whole picture, default fills the shape */
+  fit?: "contain";
 }
 
 export type Mode = "draw" | "effects" | "code" | "show";
