@@ -9,7 +9,7 @@ import { migrateProject, type StoredProject } from "./migrate";
 import { pruneMedia } from "./media";
 
 export { layerOrder };
-import type { Aspect, Group, MediaAsset, Mode, Project, Stroke } from "./types";
+import type { Aspect, GameSettings, Group, MediaAsset, Mode, PixelCharacter, Project, Stroke } from "./types";
 
 const STORAGE_KEY = "lichtwerk.project.v1";
 
@@ -109,6 +109,11 @@ interface ProjectState {
   setProgram: (program: unknown) => void;
   /** add a picture / GIF / video (its file is already in IndexedDB, see `media.ts`) */
   addMedia: (m: MediaAsset) => void;
+  /** game ("Spiel" mode): lives, figure size, platform groups */
+  setGameSettings: (g: Partial<GameSettings>) => void;
+  /** add or replace a pixel figure drawn on this device */
+  saveCharacter: (c: PixelCharacter) => void;
+  deleteCharacter: (id: string) => void;
 }
 
 export const useProject = create<ProjectState>((set, get) => {
@@ -213,5 +218,14 @@ export const useProject = create<ProjectState>((set, get) => {
     selectStroke: (id) => set({ selectedStrokeId: id }),
     setProgram: (program) => update((p) => ({ ...p, program })),
     addMedia: (m) => update((p) => ({ ...p, media: [...(p.media ?? []).filter((x) => x.id !== m.id), m] })),
+    setGameSettings: (g) => update((p) => ({ ...p, game: { ...p.game, ...g } })),
+    saveCharacter: (c) =>
+      update((p) => {
+        const list = p.game?.characters ?? [];
+        const characters = list.some((x) => x.id === c.id) ? list.map((x) => (x.id === c.id ? c : x)) : [...list, c];
+        return { ...p, game: { ...p.game, characters } };
+      }),
+    deleteCharacter: (id) =>
+      update((p) => ({ ...p, game: { ...p.game, characters: (p.game?.characters ?? []).filter((x) => x.id !== id) } })),
   };
 });

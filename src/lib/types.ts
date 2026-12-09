@@ -75,6 +75,41 @@ export interface Project {
   program: unknown | null;
   /** pictures, GIFs and videos for the "Bild & Video" effect; the files themselves are in IndexedDB (`media.ts`) */
   media?: MediaAsset[];
+  /** settings of the jump-and-run game ("Spiel" mode), see `src/lib/game/` */
+  game?: GameSettings;
+}
+
+/** A pixel figure for the game: `pixels` has PIXEL_SIZE² letters of `PIXEL_PALETTE` ("." = empty), row by row. */
+export interface PixelCharacter {
+  id: string;
+  name: string;
+  pixels: string;
+  /** its special move (✦ button); missing = "ball" */
+  special?: SpecialKind;
+}
+
+/** Items that fall onto the stage in the game: picked up, they replace the ✦ special for a while. */
+export type ItemKind = "rocket" | "ice" | "hammer" | "bomb" | "stars";
+
+/** What the lines of a group are in the game: solid ground, dangerous, breakable, or not part of it. */
+export type LineRole = "solid" | "hazard" | "breakable" | "off";
+
+/** Special moves of the game figures, see `src/lib/game/engine.ts`. */
+export type SpecialKind = "ball" | "zap" | "dash" | "boo" | "spin" | "tongue" | "homing" | "fire" | "pound";
+
+export interface GameSettings {
+  /** lives per player in a fight */
+  lives?: number;
+  /** figure size on the stage */
+  size?: "s" | "m" | "l";
+  /** older setting: groups whose strokes are platforms (the others are "off"); replaced by `groupRoles` */
+  platformGroups?: string[];
+  /** what the lines of each group are in the game; missing = "solid" */
+  groupRoles?: Record<string, LineRole>;
+  /** figures drawn on this device, offered to every player */
+  characters?: PixelCharacter[];
+  /** how often items fall from the top; missing = "normal" */
+  items?: "off" | "normal" | "many";
 }
 
 export type MediaKind = "image" | "gif" | "video";
@@ -129,4 +164,4 @@ export interface EffectParams {
   fit?: "contain";
 }
 
-export type Mode = "draw" | "effects" | "code" | "show";
+export type Mode = "draw" | "effects" | "code" | "show" | "game";

@@ -2,6 +2,7 @@
 
 import type { Project, RuntimeOverride } from "./types";
 import type { PointerState } from "./pointer";
+import type { GameView } from "./game/engine";
 import { ExternalDisplay, isNativeApp, isNativeOutput } from "./externalDisplay";
 
 /**
@@ -17,7 +18,9 @@ export type SyncMessage =
   | { type: "runtime"; running: boolean; overrides: Record<string, RuntimeOverride>; pausedAt?: number | null }
   | { type: "sensors"; values: Record<string, number> }
   | { type: "pointer"; pointer: PointerState }
-  | { type: "key"; key: string };
+  | { type: "key"; key: string }
+  /** the jump-and-run game, every frame while "Spiel" mode is open (null = game closed) */
+  | { type: "game"; game: GameView | null };
 
 export const CHANNEL_NAME = "lichtwerk";
 

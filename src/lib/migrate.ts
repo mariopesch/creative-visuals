@@ -177,6 +177,8 @@ export function migrateProject(stored: StoredProject): Project {
     strokes: stored.strokes,
     program: loopStartShows(migrateProgram(migrateStaticEffects(stored))),
     ...(stored.media?.length ? { media: stored.media } : {}),
+    // game settings ("Spiel" mode): lives, figure size, line roles, drawn figures
+    ...(stored.game ? { game: stored.game } : {}),
   };
 }
 

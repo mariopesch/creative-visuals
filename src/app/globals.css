@@ -1876,3 +1876,780 @@ input[type="range"] {
   color: var(--text-2);
   font: 500 13px/1.45 var(--font);
 }
+
+/* ---------- game ("Spiel" mode) ---------- */
+
+.app.game {
+  background: #000;
+}
+
+/* during a fight only the light is left (plus a small way back) */
+.app.fighting .modebar,
+.app.fighting .topright,
+.app.fighting .status {
+  display: none;
+}
+
+.game-panel {
+  gap: 20px;
+}
+
+.game-open {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  z-index: 6;
+}
+
+.game-fightbar {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 6;
+  opacity: 0.35;
+  transition: opacity 0.2s;
+}
+
+.game-fightbar:hover,
+.game-fightbar:focus-within {
+  opacity: 1;
+}
+
+.game-join {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.qr {
+  flex: none;
+  border-radius: 10px;
+}
+
+.game-join-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.game-room {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-2);
+}
+
+.game-room b {
+  font-size: 26px;
+  color: var(--text);
+  letter-spacing: 0.06em;
+  margin-left: 4px;
+}
+
+.game-url {
+  font-size: 12px;
+  word-break: break-all;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.game-server {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  font-size: 15px;
+}
+
+.game-players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.game-players li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.game-players li.offline {
+  opacity: 0.5;
+}
+
+.game-player-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-player-src {
+  flex: 1;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.round.small {
+  width: 32px;
+  height: 32px;
+}
+
+.round.small svg {
+  width: 14px;
+  height: 14px;
+}
+
+.game-start {
+  margin-top: auto;
+  position: sticky;
+  bottom: -22px;
+  padding: 12px 0 0;
+  background: #15171b;
+}
+
+.game-start .primary {
+  justify-content: center;
+}
+
+.sprite {
+  image-rendering: pixelated;
+  display: block;
+  flex: none;
+}
+
+.fig-tile {
+  border: 1px solid var(--line);
+  background: #000;
+  border-radius: 12px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  color: var(--text-2);
+  font: 500 12px var(--font);
+}
+
+.fig-tile:disabled {
+  cursor: default;
+}
+
+.fig-tile.big {
+  padding: 8px 6px;
+  min-width: 74px;
+}
+
+.fig-tile.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent) inset;
+}
+
+.fig-tile.add {
+  min-width: 46px;
+  min-height: 46px;
+  justify-content: center;
+  font-size: 22px;
+  color: var(--text-3);
+  background: var(--surface-2);
+}
+
+.fig-tile.big.add {
+  font-size: 12px;
+}
+
+.fig-tile .plus {
+  font-size: 30px;
+  line-height: 44px;
+}
+
+.pixel-templates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* pixel editor */
+
+.pixel-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pixel-main {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.pixel-grid-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.pixel-grid {
+  touch-action: none;
+  border-radius: 8px;
+  cursor: crosshair;
+}
+
+.pixel-side {
+  width: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pixel-preview {
+  height: 130px;
+  border-radius: 14px;
+  background: #000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 14px;
+  border-bottom: 3px solid rgba(255, 255, 255, 0.8);
+}
+
+.pixel-preview-fig {
+  animation: pixel-hop 1.4s ease-in-out infinite;
+}
+
+@keyframes pixel-hop {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  70% {
+    transform: translateY(0) scale(1.1, 0.88);
+  }
+  85% {
+    transform: translateY(-22px) scale(0.94, 1.08);
+  }
+}
+
+.pixel-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pixel-color {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.pixel-color.on {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px #000 inset;
+}
+
+@media (max-width: 640px) {
+  .pixel-main {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pixel-side {
+    width: auto;
+    flex-direction: row;
+  }
+  .pixel-preview {
+    width: 110px;
+    flex: none;
+    height: 110px;
+  }
+  .pixel-side .text-input {
+    align-self: center;
+  }
+}
+
+/* ---------- phone controller (/pad) ---------- */
+
+.pad-page {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  touch-action: manipulation;
+}
+
+.pad-page.scroll {
+  align-items: flex-start;
+  overflow-y: auto;
+}
+
+.pad-card {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: #15171b;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 20px;
+}
+
+.pad-card.wide {
+  max-width: 640px;
+}
+
+.pad-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pad-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.pad-warn {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #2a2216;
+  color: #ffd98a;
+  font-size: 14px;
+}
+
+.pad-chosen {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pad-chosen .sprite {
+  background: #000;
+  border-radius: 12px;
+}
+
+.pad-join {
+  justify-content: center;
+  height: 54px;
+  font-size: 17px;
+}
+
+.primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ghost.small {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.pad-play {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  touch-action: none;
+}
+
+.pad-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.pad-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  font-size: 15px;
+}
+
+.pad-who .muted {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pad-damage {
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.pad-lives {
+  display: flex;
+  gap: 4px;
+}
+
+.pad-lives i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--pc);
+}
+
+.pad-lives i.on {
+  background: var(--pc);
+}
+
+.pad-controls {
+  flex: 1;
+  display: flex;
+  gap: 12px;
+  min-height: 0;
+}
+
+.pad-stick {
+  flex: 1;
+  position: relative;
+  border-radius: 24px;
+  background: radial-gradient(circle at 50% 55%, #121418, #000 70%);
+  touch-action: none;
+  overflow: hidden;
+}
+
+.stick-base {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  pointer-events: none;
+}
+
+.stick-base.idle {
+  left: 50%;
+  top: 50%;
+  border-style: dashed;
+}
+
+.stick-hint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.stick-knob {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--pc);
+  box-shadow: 0 0 24px var(--pc);
+  pointer-events: none;
+}
+
+.pad-buttons {
+  flex: 1.15;
+  position: relative;
+  min-height: 0;
+  touch-action: none;
+  /* button sizes follow the height, so they fit any phone held sideways */
+  --a: clamp(92px, 40vh, 170px);
+  --b: clamp(78px, 33vh, 140px);
+  --s: clamp(70px, 28vh, 122px);
+  --gap: clamp(6px, 2.5vh, 14px);
+}
+
+.pad-game-btn {
+  position: absolute;
+  border-radius: 50%;
+  color: #0b0c0e;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+  transition: transform 0.05s;
+  font-family: var(--font);
+  text-align: center;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
+}
+
+.pad-game-btn b {
+  font-size: calc(var(--s) * 0.28);
+  line-height: 1;
+}
+
+.pad-game-btn span {
+  max-width: 86%;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.pad-game-btn.down {
+  transform: scale(0.92);
+  filter: brightness(1.25);
+}
+
+/* A big in the corner, B left of it, ✦ above between them: all within a thumb's arc */
+.pad-game-btn.b-jump {
+  width: var(--a);
+  height: var(--a);
+  right: 2%;
+  bottom: 4%;
+  background: #6ee7c8;
+}
+
+.pad-game-btn.b-attack {
+  width: var(--b);
+  height: var(--b);
+  right: calc(2% + var(--a) + var(--gap));
+  bottom: calc(4% + var(--a) * 0.12);
+  background: #ffd98a;
+}
+
+.pad-game-btn.b-special {
+  width: var(--s);
+  height: var(--s);
+  right: calc(2% + var(--a) * 0.62);
+  bottom: calc(4% + var(--a) + var(--gap));
+  background: #8fb4ff;
+}
+
+/* holding an item: the ✦ button turns gold and shows the item */
+.pad-game-btn.b-special.has-item {
+  background: #ffd93d;
+  box-shadow: 0 0 0 3px #fff6, 0 0 24px #ffd93d;
+  animation: pad-item 0.9s ease-in-out infinite alternate;
+}
+
+.pad-game-btn.has-item canvas {
+  width: 36%;
+  height: auto;
+}
+
+.pad-game-btn.has-item span {
+  font-size: 11px;
+}
+
+@keyframes pad-item {
+  to {
+    box-shadow: 0 0 0 3px #fff9, 0 0 36px #ffd93d;
+  }
+}
+
+.pad-join-main,
+.pad-join-figs,
+.pad-join-go {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pad-full {
+  font-size: 18px;
+}
+
+.pad-rotate {
+  display: none;
+}
+
+/* nothing on the controller selects text or opens the long-press menu */
+.pad-play,
+.pad-play * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* phone held sideways (short screen): slimmer top bar, the controls get the height */
+@media (orientation: landscape) and (max-height: 520px) {
+  .pad-page.pad-play {
+    padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+    gap: 4px;
+  }
+  .pad-top {
+    min-height: 34px;
+    gap: 8px;
+  }
+  .pad-top .sprite {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  .pad-who {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 14px;
+  }
+  .pad-damage {
+    font-size: 22px;
+  }
+  .pad-stick {
+    border-radius: 18px;
+  }
+  /* join screen: figure, name and button on the left, the figures scroll on the right */
+  .pad-page.scroll:has(.pad-joincard) {
+    align-items: stretch;
+    overflow: hidden;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .pad-joincard {
+    max-width: 900px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: 1fr auto;
+    grid-template-areas: "main figs" "go figs";
+    gap: 10px 16px;
+    padding: 14px 16px;
+    min-height: 0;
+    max-height: 100%;
+  }
+  .pad-join-main {
+    grid-area: main;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  .pad-join-figs {
+    grid-area: figs;
+    overflow-y: auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pad-join-go {
+    grid-area: go;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pad-joincard .pad-chosen {
+    align-items: flex-start;
+  }
+  .pad-joincard .pad-chosen .sprite {
+    width: 56px !important;
+    height: 56px !important;
+  }
+  .pad-joincard .pad-title {
+    font-size: 18px;
+  }
+  .pad-joincard .pad-join {
+    height: 48px;
+  }
+}
+
+/* upright phone: same layout in the lower part with a hint to turn the phone */
+@media (orientation: portrait) {
+  .pad-controls {
+    flex: none;
+    height: 55vh;
+    margin-top: auto;
+  }
+  .pad-buttons {
+    --a: 24vmin;
+    --b: 20vmin;
+    --s: 18vmin;
+    --gap: 6px;
+  }
+  .pad-rotate {
+    display: block;
+    margin: 8px 0 0;
+    text-align: center;
+    color: var(--muted, #9aa3ad);
+    font-size: 13px;
+  }
+}
+
+.special-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.chip.special-chip {
+  height: auto;
+  min-height: 52px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 10px;
+  white-space: normal;
+  text-align: left;
+}
+
+.special-chip span {
+  font-size: 11px;
+  opacity: 0.75;
+  line-height: 1.25;
+}
+
+.pad-chosen-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.game-roles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.game-roles li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.game-role-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.switch.small button {
+  min-height: 34px;
+  font-size: 13px;
+  padding: 2px 4px;
+}
+
+.switch button.on.role-hazard {
+  background: #ff8a80;
+}
+
+.switch button.on.role-breakable {
+  background: #ffd98a;
+}
+
+.switch button.on.role-off {
+  background: var(--text-3);
+}

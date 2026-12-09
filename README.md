@@ -55,6 +55,8 @@ Next.js · TypeScript · Blockly · runs in the browser · German & English
 
 **Show** turns the whole screen into light: no interface, only the projection (and the on-screen buttons a program uses).
 
+**🎮 Spiel · Game** turns the traced lines into a jump-and-run arena. Every line is solid: flat lines are floors, steep lines are walls, nobody passes through. Each pen colour gets a role in the lobby: solid, dangerous (red spikes: touching it hurts and throws you away) or breakable (three hits or five jumps onto it and it's gone from the wall until the next round). Up to eight players fight on the real objects: knock the others off the stage, the more damage (%) they have the further they fly. Phones on the same Wi-Fi are the controllers (scan the QR code on the wall), and kids pick one of eight pixel figures, each with its own special move (lightning, sprint, spook wave, sword whirl, tongue, seeker, fireball, stomp), or draw their own on a 12 × 12 grid and choose its special. Item boxes fall from the top (off / normal / lots): touch one and ✦ becomes a rocket, ice beam, hammer, bomb or star rain for 12 seconds. Keyboard (two players) and gamepads work too.
+
 ## A workshop in four steps
 
 Designed for 2–4 hours with grades 5–7. Younger kids can stay in the Effects mode.
@@ -83,6 +85,8 @@ npm run start -- -H 0.0.0.0      # open http://<laptop-ip>:3000 on the iPads
 > [!NOTE]
 > Web Bluetooth and "Add to Home Screen" need HTTPS or `localhost`. On the local network, put the app behind HTTPS (e.g. `caddy`, `mkcert` or a deployed URL).
 
+The game's phone controllers need this server too: they connect through a small relay in the Next server (`/api/game/*`), so it works with `npm run dev` and `npm run start`, but not on the static GitHub Pages build (there, only keyboard and gamepads work, or enter a laptop's address in the game menu).
+
 Projects are saved in the browser automatically and can be exported or imported as JSON from the menu.
 
 ### iPad app
@@ -103,6 +107,7 @@ CAP_SERVER_URL=http://<laptop-ip>:3000 npx cap run ios   # live reload from npm 
 | **iPad app + projector** | Connect the projector by cable or AirPlay. The output appears there on its own while the iPad keeps the editor. |
 | **Laptop + projector** | Menu → *Open output window*. Chrome and Edge place it on the second screen; editor and output stay in sync. |
 | **iPad + laptop output** | Planned. Needs a small network relay. |
+| **Game with phones** | Laptop runs `npm run start -- -H 0.0.0.0` and the projector output; players scan the QR code with phones on the same Wi-Fi. |
 
 ## Sensors (senseBox)
 

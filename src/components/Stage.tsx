@@ -6,6 +6,8 @@ import { useRuntime } from "@/lib/runtime";
 import { renderStage, type View } from "@/lib/render";
 import { dist, finishStroke, hitTest } from "@/lib/geometry";
 import { setLivePointer, type PointerState } from "@/lib/pointer";
+import { drawGame } from "@/lib/game/draw";
+import type { GameView } from "@/lib/game/engine";
 import type { Point, Project, RuntimeOverride } from "@/lib/types";
 
 interface StageProps {
@@ -29,12 +31,14 @@ interface StageProps {
     /** the editor's drawing finger, mirrored into the output window */
     pointer?: PointerState | null;
   };
+  /** the jump-and-run game drawn on top of the stage ("Spiel" mode, output window) */
+  game?: () => GameView | null;
   /** inset in px that must stay free (e.g. under the top bar) – not used for the projection itself */
   className?: string;
 }
 
 /** The projection area: keeps the projector's aspect ratio, black, letterboxed. */
-export default function Stage({ view, interaction, onTap, onTwoFingers, onLongPress, highlightId, highlightIds, source }: StageProps) {
+export default function Stage({ view, interaction, onTap, onTwoFingers, onLongPress, highlightId, highlightIds, source, game }: StageProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const size = useRef({ w: 0, h: 0, dpr: 1 });
@@ -47,8 +51,8 @@ export default function Stage({ view, interaction, onTap, onTwoFingers, onLongPr
     start: null,
     fired: false,
   });
-  const props = useRef({ view, interaction, onTap, onTwoFingers, onLongPress, highlightId, highlightIds, source });
-  props.current = { view, interaction, onTap, onTwoFingers, onLongPress, highlightId, highlightIds, source };
+  const props = useRef({ view, interaction, onTap, onTwoFingers, onLongPress, highlightId, highlightIds, source, game });
+  props.current = { view, interaction, onTap, onTwoFingers, onLongPress, highlightId, highlightIds, source, game };
 
   // layout: fit the canvas into the wrapper with the projector aspect ratio
   useEffect(() => {
@@ -114,14 +118,21 @@ export default function Stage({ view, interaction, onTap, onTwoFingers, onLongPr
       const { w, h, dpr } = size.current;
       if (!w || !h) return;
       const p = props.current;
+      // a copy: the output window's source object must not be changed below
       const data = p.source
-        ? p.source()
+        ? { ...p.source() }
         : {
             project: useProject.getState().project,
             overrides: useRuntime.getState().overrides,
             running: useRuntime.getState().running,
             pausedAt: useRuntime.getState().pausedAt,
           };
+      // game: broken lines are gone from the projection too
+      const g = p.game?.();
+      if (g?.broken.length) {
+        const broken = new Set(g.broken);
+        data.project = { ...data.project, strokes: data.project.strokes.filter((s) => !broken.has(s.id)) };
+      }
       const st = useProject.getState();
       const activeGroup = data.project.groups.find((g) => g.id === st.activeGroupId);
       let pointer: PointerState;
@@ -155,6 +166,7 @@ export default function Stage({ view, interaction, onTap, onTwoFingers, onLongPr
         cursor: pointer.cursor,
         cursorColor: pointer.cursorColor,
       });
+      if (g) drawGame(ctx, g, w, h);
     };
     raf = requestAnimationFrame(frame);
     return () => {
