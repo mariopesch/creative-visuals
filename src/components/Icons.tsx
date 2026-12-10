@@ -33,6 +33,13 @@ export const IconPlay = () => (
     <path d="M8 5l11 7-11 7z" />
   </svg>
 );
+export const IconGame = () => (
+  <svg {...base}>
+    <path d="M7 8h10a4 4 0 0 1 4 4v1.5a3 3 0 0 1-5.4 1.8L14.5 14h-5l-1.1 1.3A3 3 0 0 1 3 13.5V12a4 4 0 0 1 4-4z" />
+    <path d="M8 10.5v3M6.5 12h3" />
+    <path d="M15.5 11.5h.01M17.5 13h.01" />
+  </svg>
+);
 export const IconPlayFilled = () => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
     <path d="M7 4.5v15l12-7.5z" />

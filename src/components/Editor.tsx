@@ -19,8 +19,11 @@ import ButtonPad from "./ButtonPad";
 import ShapeMenu from "./ShapeMenu";
 import SensorPanel from "./SensorPanel";
 import MenuDialog, { HelpDialog } from "./MenuDialog";
+import GameMode from "./game/GameMode";
+import { liveGame, useGame } from "@/lib/game/host";
 import {
   IconBlocks,
+  IconGame,
   IconHelp,
   IconMenu,
   IconPen,
@@ -34,11 +37,12 @@ import {
 // Blockly only works in the browser
 const CodeMode = dynamic(() => import("./CodeMode"), { ssr: false });
 
-const MODES: { mode: Mode; key: "mode.draw" | "mode.effects" | "mode.code" | "mode.show"; Icon: () => React.ReactElement }[] = [
+const MODES: { mode: Mode; key: "mode.draw" | "mode.effects" | "mode.code" | "mode.show" | "mode.game"; Icon: () => React.ReactElement }[] = [
   { mode: "draw", key: "mode.draw", Icon: IconPen },
   { mode: "effects", key: "mode.effects", Icon: IconSparkle },
   { mode: "code", key: "mode.code", Icon: IconBlocks },
   { mode: "show", key: "mode.show", Icon: IconPlay },
+  { mode: "game", key: "mode.game", Icon: IconGame },
 ];
 
 /** A key press for the program: key blocks, and keys 1–4 also press the on-screen buttons. */
@@ -55,6 +59,7 @@ function useRuntimeDriver() {
     let raf = 0;
     let sentPointer = 0;
     let pointerAt = 0;
+    let sentGame = liveGame.rev;
     const loop = () => {
       raf = requestAnimationFrame(loop);
       if (useRuntime.getState().running) interpreter.tick(Date.now());
@@ -65,6 +70,11 @@ function useRuntimeDriver() {
         pointerAt = now;
         const { cursor, cursorColor, draft, draftColor } = livePointer;
         ch.post({ type: "pointer", pointer: { cursor, cursorColor, draft: draft ? draft.slice() : null, draftColor } });
+      }
+      // game ("Spiel" mode) -> output window, every frame
+      if (liveGame.rev !== sentGame && useRuntime.getState().outputConnected) {
+        sentGame = liveGame.rev;
+        ch.post({ type: "game", game: liveGame.view });
       }
     };
     raf = requestAnimationFrame(loop);
@@ -162,6 +172,7 @@ export default function Editor() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [shapeMenu, setShapeMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const running = useRuntime((s) => s.running);
+  const gamePhase = useGame((s) => s.phase);
   const [hintVisible, setHintVisible] = useState(true);
   const prevMode = useRef<Mode>("draw");
   const selectedRow = useTimelineUi((s) => s.selectedRow);
@@ -221,8 +232,11 @@ export default function Editor() {
   }
 
   return (
-    <div className={`app dotted${mode === "code" ? " code" : ""}${mode === "effects" ? ` effects${dockCollapsed ? " dock-collapsed" : ""}` : ""}`}>
-      {mode !== "code" && (
+    <div
+      className={`app${mode === "game" ? ` game${gamePhase !== "lobby" ? " fighting" : ""}` : " dotted"}${mode === "code" ? " code" : ""}${mode === "effects" ? ` effects${dockCollapsed ? " dock-collapsed" : ""}` : ""}`}
+    >
+      {mode === "game" && <GameMode />}
+      {mode !== "code" && mode !== "game" && (
         <Stage
           view={mode === "draw" ? "draw" : "effects"}
           interaction={mode === "draw" ? "draw" : "select"}
@@ -298,7 +312,7 @@ export default function Editor() {
       {sensorsOpen && <SensorPanel onClose={() => setSensorsOpen(false)} />}
       {menuOpen && <MenuDialog onClose={() => setMenuOpen(false)} />}
       {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
-      {shapeMenu && mode !== "code" && (
+      {shapeMenu && mode !== "code" && mode !== "game" && (
         <ShapeMenu
           strokeId={shapeMenu.id}
           x={shapeMenu.x}

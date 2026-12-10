@@ -1,0 +1,16 @@
+# keep the build context small and free of local state
+.git
+.github
+.next
+node_modules
+out
+ios
+docs
+*.md
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+.env*
+certificates
+Dockerfile
+.dockerignore

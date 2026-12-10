@@ -9,6 +9,7 @@ import { openChannel, type SyncMessage } from "@/lib/sync";
 import { initLang, useT } from "@/lib/i18n";
 import { isNativeOutput } from "@/lib/externalDisplay";
 import type { PointerState } from "@/lib/pointer";
+import type { GameView } from "@/lib/game/engine";
 import type { Project, RuntimeOverride } from "@/lib/types";
 
 /** The projector window: only light, no interface. Controlled by the editor via BroadcastChannel. */
@@ -20,6 +21,7 @@ export default function OutputView() {
     running: boolean;
     pausedAt?: number | null;
     pointer?: PointerState | null;
+    game?: GameView | null;
   } | null>(null);
   const post = useRef<(m: SyncMessage) => void>(() => {});
   const [ready, setReady] = useState(false);
@@ -41,6 +43,9 @@ export default function OutputView() {
           break;
         case "pointer":
           data.current = { ...data.current, pointer: m.pointer };
+          break;
+        case "game":
+          data.current.game = m.game;
           break;
         case "sensors":
           useSensors.getState().setAll(m.values);
@@ -95,6 +100,7 @@ export default function OutputView() {
           view="light"
           interaction="tap"
           source={() => data.current!}
+          game={() => data.current?.game ?? null}
           onTap={goFullscreen}
         />
       )}
