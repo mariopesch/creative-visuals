@@ -1,9 +1,12 @@
 import type { ItemKind, PixelCharacter } from "../types";
+import type { RtcSignal } from "./peer";
 
 /**
  * Messages between the game host (the editor in "Spiel" mode) and the phones (/pad).
  * They travel through the relay in the Next server (`/api/game/*`): the phones POST,
  * everyone listens with Server-Sent Events. The relay only forwards, the host decides.
+ * Once a direct WebRTC link is open (`peer.ts`, set up with `rtc` messages through the relay),
+ * input, status and hits go over it instead, so they stay in the local network.
  */
 
 export type GamePhase = "lobby" | "countdown" | "fight" | "over";
@@ -16,8 +19,14 @@ export const BTN_SPECIAL = 4;
 export type PadToHost =
   | { type: "hello" }
   | { type: "join"; name: string; char: PixelCharacter }
-  | { type: "input"; s: number; x: number; y: number; b: number }
-  | { type: "leave" };
+  /**
+   * s: sequence number (older ones are dropped), x/y: stick, b: buttons held (BTN_* bits),
+   * c: how often each button was pressed so far [jump, attack, special], so a tap shorter than
+   * one message is never lost
+   */
+  | { type: "input"; s: number; x: number; y: number; b: number; c?: number[] }
+  | { type: "leave" }
+  | RtcSignal;
 
 export type HostToPad =
   | { type: "roster"; characters: PixelCharacter[]; phase: GamePhase }
@@ -36,7 +45,8 @@ export type HostToPad =
       item?: ItemKind | null;
       itemLeft?: number;
     }
-  | { type: "hit" };
+  | { type: "hit" }
+  | RtcSignal;
 
 /** What the relay sends to the host about its pads. */
 export type RelayToHost = { type: "gone" };

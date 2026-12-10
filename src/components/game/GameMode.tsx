@@ -79,7 +79,7 @@ export default function GameMode() {
 
 function Lobby({ onCollapse }: { onCollapse: () => void }) {
   const t = useT();
-  const { room, status, joinUrl, players } = useGame();
+  const { room, status, joinUrl, players, direct } = useGame();
   const game = useProject((s) => s.project.game);
   const groups = useProject((s) => s.project.groups);
   const strokes = useProject((s) => s.project.strokes);
@@ -92,6 +92,7 @@ function Lobby({ onCollapse }: { onCollapse: () => void }) {
   const lives = game?.lives ?? 3;
   const size = game?.size ?? "m";
   const items = game?.items ?? "normal";
+  const sides = game?.sides ?? "open";
   const project = useProject((s) => s.project);
   const usedGroups = groups.filter((g) => strokes.some((s) => s.groupId === g.id));
   const custom = game?.characters ?? [];
@@ -175,6 +176,11 @@ function Lobby({ onCollapse }: { onCollapse: () => void }) {
               </button>
               <span className="game-player-name" style={{ color: p.color }}>
                 {p.name}
+                {p.source === "phone" && !p.offline && (
+                  <span className={`pad-net${direct[p.id] ? " direct" : ""}`} title={t(direct[p.id] ? "game.link.directHint" : "game.link.relayHint")}>
+                    {t(direct[p.id] ? "game.link.direct" : "game.link.relay")}
+                  </span>
+                )}
               </span>
               <span className="muted game-player-src">{p.offline ? t("game.offlinePlayer") : `${sourceLabel(p)} · ✦ ${t(`special.${p.special}`)}`}</span>
               <button className="round small" aria-label={t("game.remove")} title={t("game.remove")} onClick={() => removePlayer(p.id)}>
@@ -226,6 +232,18 @@ function Lobby({ onCollapse }: { onCollapse: () => void }) {
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="section">
+        <p className="lbl">{t("game.sides")}</p>
+        <div className="switch" role="radiogroup">
+          {(["open", "closed"] as const).map((k) => (
+            <button key={k} role="radio" aria-checked={sides === k} className={sides === k ? "on" : ""} onClick={() => setGame({ sides: k })}>
+              {t(`game.sides.${k}`)}
+            </button>
+          ))}
+        </div>
+        <p className="muted">{t(`game.sides.${sides}.hint`)}</p>
       </div>
 
       <div className="section">

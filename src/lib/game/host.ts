@@ -6,11 +6,13 @@ import { CHARACTERS, cleanCharacter, cleanName } from "./pixels";
 import { GameEngine, NO_INPUT, type GameView, type InputSource, type PadInput } from "./engine";
 import { connectRelay, customRelayServer, fetchRelayInfo, randomId, relayBase, type LinkStatus, type RelayLink } from "./net";
 import { BTN_ATTACK, BTN_JUMP, BTN_SPECIAL, type GamePhase, type HostToPad, type PadToHost, type RelayToHost } from "./protocol";
+import { Peer, webrtcAvailable } from "./peer";
 import type { LineRole, PixelCharacter, Project } from "../types";
 
 /**
  * The game host: runs the engine in the editor ("Spiel" mode), takes phones through the relay,
- * keyboard players (two on one keyboard) and gamepads. Phones are the main controllers.
+ * keyboard players (two on one keyboard) and gamepads. Phones are the main controllers; each one
+ * gets a direct WebRTC link when the network allows it (`peer.ts`), the relay is the fallback.
  */
 
 export const engine = new GameEngine();
@@ -27,6 +29,8 @@ interface GameUi {
   joinUrl: string | null;
   phase: GamePhase;
   players: PlayerInfo[];
+  /** phones with an open direct link (the others go through the server) */
+  direct: Record<string, boolean>;
   setPhase: (p: GamePhase) => void;
 }
 
@@ -36,6 +40,7 @@ export const useGame = create<GameUi>((set) => ({
   joinUrl: null,
   phase: "lobby",
   players: [],
+  direct: {},
   setPhase: (phase) => set({ phase }),
 }));
 
@@ -98,7 +103,8 @@ export function setPlayerCharacter(id: string, char: PixelCharacter) {
 }
 
 export function removePlayer(id: string) {
-  if (link && !isLocal(id)) void link.send({ type: "kicked" } satisfies HostToPad, id);
+  if (!isLocal(id)) sendTo(id, { type: "kicked" });
+  closePeer(id);
   engine.removePlayer(id);
 }
 
@@ -139,6 +145,10 @@ function pollGamepads() {
 
 let link: RelayLink | null = null;
 const lastSeq = new Map<string, number>();
+/** press counters of the last input message per phone */
+const lastPress = new Map<string, number[]>();
+/** direct links to the phones */
+const peers = new Map<string, Peer>();
 const sentStatus = new Map<string, string>();
 
 /** Same id for the whole tab, so a reload gets its room back (the relay refuses other hosts). */
@@ -166,8 +176,48 @@ function roomCode(): string {
   }
 }
 
+/** To one phone: over its direct link if there is one, else through the relay. */
 function sendTo(id: string, msg: HostToPad) {
+  if (peers.get(id)?.send(msg)) return;
   void link?.send(msg, id);
+}
+
+function closePeer(id: string) {
+  const p = peers.get(id);
+  if (!p) return;
+  peers.delete(id);
+  p.close();
+  showDirect();
+}
+
+function showDirect() {
+  const direct: Record<string, boolean> = {};
+  for (const [id, p] of peers) if (p.state === "open") direct[id] = true;
+  useGame.setState({ direct });
+}
+
+/** A phone offers a direct link (after joining). */
+function onRtc(from: string, msg: Extract<PadToHost, { type: "rtc" }>) {
+  if (!engine.has(from) || !webrtcAvailable()) return;
+  if (msg.sdp) {
+    // a new offer replaces the old link (the phone reconnected)
+    closePeer(from);
+    const peer: Peer = new Peer(
+      "answer",
+      (sig) => void link?.send(sig, from),
+      (m) => {
+        // only what is time-critical comes this way; joining etc. stays on the relay
+        const t = (m as { type?: unknown })?.type;
+        if (t === "input" || t === "leave") onPadMessage(from, m);
+      },
+      (state) => {
+        if (state === "closed" && peers.get(from) === peer) peers.delete(from);
+        showDirect();
+      },
+    );
+    peers.set(from, peer);
+  }
+  void peers.get(from)?.handle(msg);
 }
 
 function onPadMessage(from: string, raw: unknown) {
@@ -182,6 +232,7 @@ function onPadMessage(from: string, raw: unknown) {
       const name = cleanName(typeof msg.name === "string" ? msg.name : "") || char.name;
       const color = engine.addPlayer(from, name, char, "phone");
       lastSeq.delete(from);
+      lastPress.delete(from);
       sentStatus.delete(from);
       sendTo(from, color ? { type: "joined", color } : { type: "full" });
       break;
@@ -193,14 +244,26 @@ function onPadMessage(from: string, raw: unknown) {
       lastSeq.set(from, msg.s);
       const clamp = (v: unknown) => (typeof v === "number" && isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
       const b = typeof msg.b === "number" ? msg.b : 0;
+      // presses counted since the last message: a tap that is already over still counts
+      const c = Array.isArray(msg.c) && msg.c.length === 3 && msg.c.every((n) => typeof n === "number") ? msg.c : null;
+      const prev = lastPress.get(from);
+      if (c) {
+        if (prev) engine.tap(from, { jump: c[0] !== prev[0], attack: c[1] !== prev[1], special: c[2] !== prev[2] });
+        lastPress.set(from, c);
+      }
       engine.setInput(from, { x: clamp(msg.x), y: clamp(msg.y), jump: !!(b & BTN_JUMP), attack: !!(b & BTN_ATTACK), special: !!(b & BTN_SPECIAL) });
       break;
     }
+    case "rtc":
+      onRtc(from, msg);
+      break;
     case "leave":
+      closePeer(from);
       engine.removePlayer(from);
       break;
     case "gone":
       // the phone lost the connection (screen off, Wi-Fi). It joins again by itself when it is back.
+      closePeer(from);
       if (engine.phase === "lobby") engine.removePlayer(from);
       else engine.setOffline(from, true);
       break;
@@ -234,10 +297,12 @@ async function findJoinUrl(base: string, room: string) {
   const path = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/pad?room=${room}`;
   const custom = customRelayServer();
   if (custom) return `${custom.replace(/\/+$/, "")}/pad?room=${room}`;
+  const info = await fetchRelayInfo(base);
+  // the server knows its public address (LICHTWERK_PUBLIC_URL, e.g. in a Docker container)
+  if (info?.publicUrl) return `${info.publicUrl}/pad?room=${room}`;
   // opened via an address phones can use already
   const host = window.location.hostname;
   if (host !== "localhost" && host !== "127.0.0.1" && host !== "[::1]") return `${window.location.origin}${path}`;
-  const info = await fetchRelayInfo(base);
   if (!info?.addresses.length) return null;
   return `${info.protocol}://${info.addresses[0]}${info.port ? `:${info.port}` : ""}${path}`;
 }
@@ -249,6 +314,7 @@ export function applySettings() {
   engine.lives = g.lives ?? 3;
   engine.sizeKey = g.size ?? "m";
   engine.itemMode = g.items ?? "normal";
+  engine.closedSides = g.sides === "closed";
   const roles: Record<string, LineRole> = {};
   for (const grp of project.groups) roles[grp.id] = groupRole(project, grp.id);
   engine.setArena(project, roles);
@@ -274,6 +340,8 @@ export function startHosting(): () => void {
   engine.onEvent = (e) => {
     switch (e.type) {
       case "players":
+        // players that are gone don't keep their direct link
+        for (const id of [...peers.keys()]) if (!engine.has(id)) closePeer(id);
         useGame.setState({ players: engine.list() });
         break;
       case "phase":
@@ -353,6 +421,7 @@ export function startHosting(): () => void {
     window.removeEventListener("keyup", onKey);
     window.removeEventListener("blur", clearKeys);
     keysDown.clear();
+    for (const id of [...peers.keys()]) closePeer(id);
     link?.close();
     link = null;
     engine.onEvent = null;

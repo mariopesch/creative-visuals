@@ -13,7 +13,8 @@ const nextConfig: NextConfig = {
   },
   // `npm run build:ios` and the GitHub Pages workflow export static files into out/.
   // The normal build stays a server build so `npm run start` keeps working for workshops.
-  ...(process.env.LICHTWERK_EXPORT === "1" ? { output: "export" as const } : {}),
+  // The Docker image (Dockerfile) builds a standalone server: only the files it needs, started with `node server.js`.
+  ...(process.env.LICHTWERK_EXPORT === "1" ? { output: "export" as const } : process.env.LICHTWERK_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   // Route handlers that need a running server (the game relay in src/app/api/game) are named
   // `route.server.ts`. Only the server build knows that extension, so the static export skips them.
   pageExtensions: process.env.LICHTWERK_EXPORT === "1" ? ["tsx", "ts"] : ["tsx", "ts", "server.ts"],

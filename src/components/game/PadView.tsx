@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { initLang, useT } from "@/lib/i18n";
 import { CHARACTERS, ITEMS, cleanCharacter } from "@/lib/game/pixels";
 import { connectRelay, randomId, relayBase, type LinkStatus, type RelayLink } from "@/lib/game/net";
+import { Peer, webrtcAvailable } from "@/lib/game/peer";
 import { BTN_ATTACK, BTN_JUMP, BTN_SPECIAL, isRoomCode, type GamePhase, type HostToPad, type PadToHost, type RelayToPad } from "@/lib/game/protocol";
 import type { ItemKind, PixelCharacter } from "@/lib/types";
 import PixelEditor from "./PixelEditor";
@@ -76,11 +77,17 @@ export default function PadView() {
   const joined = useRef(false);
   const joinMsg = useRef<PadToHost | null>(null);
   const lastItem = useRef<string | null>(null);
+  const stopPeerRef = useRef<(() => void) | null>(null);
 
-  // input state, sent whenever it changes (and every half second as a heartbeat)
-  const input = useRef({ x: 0, y: 0, b: 0 });
+  // input state, sent whenever it changes (and every half second as a heartbeat);
+  // c counts the presses of each button, so the host also gets taps that are over already
+  const input = useRef({ x: 0, y: 0, b: 0, c: [0, 0, 0] });
   const seq = useRef(Date.now() % 1_000_000);
-  const sending = useRef<{ busy: boolean; again: boolean }>({ busy: false, again: false });
+  /** requests to the relay on their way, and whether a newer state is waiting */
+  const sending = useRef<{ busy: number; again: boolean }>({ busy: 0, again: false });
+  /** direct link to the host (WebRTC); while it isn't open everything goes through the relay */
+  const peer = useRef<Peer | null>(null);
+  const [direct, setDirect] = useState(false);
 
   const allFigures = [...CHARACTERS, ...roster, ...myFigures];
   const current = allFigures.find((c) => c.id === charId) ?? CHARACTERS[0];
@@ -98,15 +105,20 @@ export default function PadView() {
   const sendInput = useCallback(() => {
     const r = relay.current;
     if (!r || !joined.current) return;
-    if (sending.current.busy) {
+    const make = (): PadToHost => {
+      const { x, y, b, c } = input.current;
+      return { type: "input", s: ++seq.current, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, b, c: [...c] };
+    };
+    // direct link: every change goes out at once
+    if (peer.current?.state === "open" && peer.current.send(make())) return;
+    // relay: at most two requests on their way, changes in between are merged into the next one
+    if (sending.current.busy >= 2) {
       sending.current.again = true;
       return;
     }
-    sending.current.busy = true;
-    const { x, y, b } = input.current;
-    const msg: PadToHost = { type: "input", s: ++seq.current, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, b };
-    void r.send(msg).finally(() => {
-      sending.current.busy = false;
+    sending.current.busy++;
+    void r.send(make()).finally(() => {
+      sending.current.busy--;
       if (sending.current.again) {
         sending.current.again = false;
         sendInput();
@@ -118,11 +130,93 @@ export default function PadView() {
   useEffect(() => {
     if (!room) return;
     const id = padId();
+    let closed = false;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+
+    // a direct link to the host, so input stays in the local network (tried again a few times if it fails)
+    const startPeer = () => {
+      if (closed || !webrtcAvailable() || !joined.current) return;
+      if (peer.current && peer.current.state !== "closed") return;
+      if (retry) clearTimeout(retry);
+      retry = null;
+      attempts++;
+      let opened = false;
+      const p: Peer = new Peer(
+        "offer",
+        (sig) => void r.send(sig),
+        (m) => handleHost(m as HostToPad),
+        (state) => {
+          if (peer.current !== p) return;
+          setDirect(state === "open");
+          if (state === "open") {
+            opened = true;
+            attempts = 0;
+            sendInput();
+          }
+          if (state === "closed") {
+            peer.current = null;
+            if (opened) attempts = 0;
+            if (!closed && joined.current && attempts < 4) retry = setTimeout(startPeer, [2000, 5000, 15000, 30000][attempts] ?? 30000);
+          }
+        },
+      );
+      peer.current = p;
+    };
+    const stopPeer = () => {
+      if (retry) clearTimeout(retry);
+      retry = null;
+      const p = peer.current;
+      peer.current = null;
+      p?.close();
+      setDirect(false);
+    };
+
     const sayHello = async (r: RelayLink) => {
       const ok = await r.send({ type: "hello" } satisfies PadToHost);
       setHostThere(ok);
       if (ok && joined.current && joinMsg.current) void r.send(joinMsg.current);
     };
+
+    const handleHost = (m: HostToPad) => {
+      switch (m.type) {
+        case "roster":
+          setRoster((m.characters ?? []).map(cleanCharacter).filter((c): c is PixelCharacter => !!c).map((c) => ({ ...c, id: `host-${c.id}` })));
+          setHostThere(true);
+          break;
+        case "joined":
+          joined.current = true;
+          setColor(m.color);
+          setError(null);
+          setScreen("play");
+          attempts = 0;
+          startPeer();
+          break;
+        case "full":
+          joined.current = false;
+          setError(t("pad.full"));
+          break;
+        case "kicked":
+          joined.current = false;
+          stopPeer();
+          setScreen("join");
+          setStatus(null);
+          break;
+        case "status":
+          // a short double buzz when an item is picked up
+          if (m.item && m.item !== lastItem.current) navigator.vibrate?.([30, 40, 30]);
+          lastItem.current = m.item ?? null;
+          setStatus(m);
+          break;
+        case "hit":
+          navigator.vibrate?.(60);
+          break;
+        case "rtc":
+          void peer.current?.handle(m);
+          break;
+      }
+    };
+
     const r = connectRelay({
       base: relayBase(),
       room,
@@ -135,47 +229,24 @@ export default function PadView() {
       onEvent: (e) => {
         if (e.from === "relay") {
           const m = e.msg as RelayToPad;
-          if (m.type === "hostGone") setHostThere(false);
+          if (m.type === "hostGone") {
+            setHostThere(false);
+            stopPeer();
+          }
           if (m.type === "hostBack") void sayHello(r);
           return;
         }
-        const m = e.msg as HostToPad;
-        switch (m.type) {
-          case "roster":
-            setRoster((m.characters ?? []).map(cleanCharacter).filter((c): c is PixelCharacter => !!c).map((c) => ({ ...c, id: `host-${c.id}` })));
-            setHostThere(true);
-            break;
-          case "joined":
-            joined.current = true;
-            setColor(m.color);
-            setError(null);
-            setScreen("play");
-            break;
-          case "full":
-            joined.current = false;
-            setError(t("pad.full"));
-            break;
-          case "kicked":
-            joined.current = false;
-            setScreen("join");
-            setStatus(null);
-            break;
-          case "status":
-            // a short double buzz when an item is picked up
-            if (m.item && m.item !== lastItem.current) navigator.vibrate?.([30, 40, 30]);
-            lastItem.current = m.item ?? null;
-            setStatus(m);
-            break;
-          case "hit":
-            navigator.vibrate?.(60);
-            break;
-        }
+        handleHost(e.msg as HostToPad);
       },
     });
     relay.current = r;
     const beat = setInterval(sendInput, 500);
+    stopPeerRef.current = stopPeer;
     return () => {
+      closed = true;
       clearInterval(beat);
+      stopPeer();
+      stopPeerRef.current = null;
       r.close();
       relay.current = null;
     };
@@ -217,6 +288,7 @@ export default function PadView() {
   const leave = () => {
     void relay.current?.send({ type: "leave" } satisfies PadToHost);
     joined.current = false;
+    stopPeerRef.current?.();
     joinMsg.current = null;
     setScreen("join");
     setStatus(null);
@@ -226,6 +298,10 @@ export default function PadView() {
     const b = down ? input.current.b | bit : input.current.b & ~bit;
     if (b === input.current.b) return;
     input.current.b = b;
+    if (down) {
+      const i = bit === BTN_JUMP ? 0 : bit === BTN_ATTACK ? 1 : 2;
+      input.current.c[i] = (input.current.c[i] + 1) % 1000;
+    }
     if (down) navigator.vibrate?.(12);
     sendInput();
   };
@@ -405,7 +481,12 @@ export default function PadView() {
         <Sprite pixels={current.pixels} size={36} glow={color ?? undefined} />
         <div className="pad-who">
           <b style={{ color: color ?? undefined }}>{name.trim() || current.name}</b>
-          <span className="muted">{offline ? t("pad.connecting") : phaseText}</span>
+          <span className="muted">
+            {offline ? t("pad.connecting") : phaseText}
+            <span className={`pad-net${direct ? " direct" : ""}`} title={t(direct ? "game.link.directHint" : "game.link.relayHint")}>
+              {direct ? t("game.link.direct") : t("game.link.relay")}
+            </span>
+          </span>
         </div>
         {status && !status.out && <span className="pad-damage">{status.damage}%</span>}
         {status && status.phase !== "lobby" && (

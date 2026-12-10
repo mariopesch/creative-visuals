@@ -25,6 +25,18 @@ export function drawGame(ctx: CanvasRenderingContext2D, v: GameView, w: number, 
     ctx.setLineDash([]);
   }
 
+  // closed sides: a soft glow along the left and right edge
+  if (v.closedSides) {
+    const gw = h * 0.03;
+    for (const [x0, x1] of [[0, gw], [w, w - gw]]) {
+      const g = ctx.createLinearGradient(x0, 0, x1, 0);
+      g.addColorStop(0, "rgba(255,255,255,0.45)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(Math.min(x0, x1), 0, gw, h);
+    }
+  }
+
   drawHazards(ctx, v, s);
   drawCracks(ctx, v, s);
 

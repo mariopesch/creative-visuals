@@ -110,6 +110,8 @@ export interface GameSettings {
   characters?: PixelCharacter[];
   /** how often items fall from the top; missing = "normal" */
   items?: "off" | "normal" | "many";
+  /** "closed": the left and right edge of the stage are walls (nobody falls out sideways); missing = open */
+  sides?: "open" | "closed";
 }
 
 export type MediaKind = "image" | "gif" | "video";

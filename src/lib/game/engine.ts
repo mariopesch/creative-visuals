@@ -235,6 +235,8 @@ export interface GameView {
   items: { kind: ItemKind; x: number; y: number; left: number }[];
   /** explosions: radius in world units, seconds since */
   blasts: { x: number; y: number; r: number; color: string; age: number }[];
+  /** the left and right edge are walls */
+  closedSides: boolean;
 }
 
 export type GameEvent =
@@ -259,6 +261,10 @@ const MAX_FALL = 1.5;
 const STEP = 1 / 120;
 /** steeper than this (dy/dx) is a wall, not a floor */
 const FLOOR_SLOPE = 1.3;
+/** heights (in figure heights) where the body's sides are checked against walls */
+const BODY_PROBES = [0.2, 0.55, 0.92];
+/** the feet: how far left and right of the middle they stand on a floor (figure heights) */
+const FOOT = 0.28;
 
 interface Hit {
   dmg: number;
@@ -366,6 +372,8 @@ export class GameEngine {
   private nextBoxAt = 0;
   /** how often item boxes fall */
   itemMode: "off" | "normal" | "many" = "normal";
+  /** the left and right edge of the stage are walls */
+  closedSides = false;
   private fallback = false;
   private ar = 16 / 9;
   private time = 0;
@@ -531,7 +539,8 @@ export class GameEngine {
         best = { x, y };
       }
     }
-    return best ?? { x: tx, y: 0.3 };
+    // no floor to stand on: drop in from the top, above every line
+    return best ?? { x: tx, y: h * 1.05 };
   }
 
   private yOn(f: Seg, x: number) {
@@ -660,6 +669,15 @@ export class GameEngine {
     if (input.attack && !prev.attack) p.latch.attack = true;
     if (input.special && !prev.special) p.latch.special = true;
     p.input = input;
+  }
+
+  /** Button presses that happened between two input messages (a quick tap): counted at the next step. */
+  tap(id: string, press: { jump?: boolean; attack?: boolean; special?: boolean }) {
+    const p = this.players.find((x) => x.id === id);
+    if (!p) return;
+    if (press.jump) p.latch.jump = true;
+    if (press.attack) p.latch.attack = true;
+    if (press.special) p.latch.special = true;
   }
 
   private place(p: Player, fresh: boolean) {
@@ -1083,10 +1101,13 @@ export class GameEngine {
       let blocked = false;
       // probe at the front edge of the body, not its middle
       const edge = Math.sign(p.x - prevX) * h * 0.32;
-      for (const f of [0.2, 0.55, 0.92]) {
+      for (const f of BODY_PROBES) {
         const hy = prevY - h * f;
         for (const s of this.segs) {
-          if (s === p.ground) continue;
+          // the floor it stands on rises into the body on slopes; a steep line it rests on doesn't count as floor
+          if (s === p.ground && s.floor) continue;
+          // at knee height a line flat enough to stand on is a hill to walk up, not a wall (the landing steps up)
+          if (f === BODY_PROBES[0] && s.floor) continue;
           if (crosses(prevX + edge, hy, p.x + edge, hy, s)) {
             blocked = true;
             break;
@@ -1118,6 +1139,9 @@ export class GameEngine {
       }
     }
 
+    // slanted walls must not slide into the body while it moves up or down: push it out sideways
+    if (p.y !== prevY) this.pushOutOfWalls(p);
+
     // down: land on lines (from above; every line is solid)
     const wasGrounded = p.grounded;
     if (p.vy >= 0) {
@@ -1125,12 +1149,30 @@ export class GameEngine {
       const down = wasGrounded ? 0.02 : 0;
       let best = Infinity;
       let bestSeg: Seg | null = null;
-      for (const f of this.segs) {
-        if (!f.floor || p.x < f.minX - 0.002 || p.x > f.maxX + 0.002) continue;
-        const sy = this.yOn(f, p.x);
-        if (sy >= prevY - up && sy <= p.y + down && sy < best) {
-          best = sy;
-          bestSeg = f;
+      // the middle of the feet first; at an edge or in a corner one foot on a floor is enough
+      for (const fx of [p.x, p.x - h * FOOT, p.x + h * FOOT]) {
+        for (const f of this.segs) {
+          if (!f.floor || fx < f.minX - 0.002 || fx > f.maxX + 0.002) continue;
+          const sy = this.yOn(f, fx);
+          if (sy >= prevY - up && sy <= p.y + down && sy < best) {
+            best = sy;
+            bestSeg = f;
+          }
+        }
+        if (bestSeg) break;
+      }
+      // falling onto steep lines (wedged in a gap narrower than the figure, or onto the end of a wall):
+      // it rests on them instead of falling through. Not while walking: that would climb walls.
+      if (!bestSeg && (!wasGrounded || (p.ground && !p.ground.floor))) {
+        for (const f of this.segs) {
+          if (f.floor) continue;
+          const t = crossT(p.x, prevY - 0.003, p.x, p.y, f);
+          if (t === null) continue;
+          const sy = prevY - 0.003 + (p.y - prevY + 0.003) * t;
+          if (sy < best) {
+            best = sy;
+            bestSeg = f;
+          }
         }
       }
       if (bestSeg) {
@@ -1163,9 +1205,51 @@ export class GameEngine {
       p.ground = null;
     }
 
+    // closed sides: the edges of the stage are walls (a figure flying from a hit bounces off)
+    if (this.closedSides) {
+      const half = h * 0.32;
+      if (p.x < half || p.x > this.ar - half) {
+        p.x = Math.min(this.ar - half, Math.max(half, p.x));
+        p.vx = stunned ? -p.vx * 0.4 : 0;
+        p.dashUntil = 0;
+      }
+    }
+
     // blast zones: off the stage = KO
     const W = this.ar;
     if (p.x < -0.35 || p.x > W + 0.35 || p.y > 1.35 || p.y < -0.7) this.ko(p);
+  }
+
+  /**
+   * After a move up or down: a slanted wall can now reach into the body (it slides along it while
+   * falling). At each body height, a wall between the middle and the edge pushes the figure out by
+   * that much, whatever pieces the drawn line is made of. Walls on both sides (a gap narrower than
+   * the figure) or a line in the way: it stays put (and rests on the lines, see the landing).
+   */
+  private pushOutOfWalls(p: Player) {
+    const h = this.h;
+    const edge = h * 0.32;
+    const need = [0, 0]; // how far the left edge must go right / the right edge must go left
+    for (const f of BODY_PROBES) {
+      const y = p.y - h * f;
+      for (const [k, side] of [[0, -1], [1, 1]] as const) {
+        let best: number | null = null;
+        for (const s of this.segs) {
+          if (s.floor || s === p.ground) continue;
+          const t = crossT(p.x, y, p.x + side * edge, y, s);
+          if (t !== null && (best === null || t < best)) best = t;
+        }
+        if (best !== null) need[k] = Math.max(need[k], edge * (1 - best) + 0.0005);
+      }
+    }
+    if (need[0] && need[1]) return;
+    const shift = need[0] ? need[0] : -need[1];
+    if (!shift) return;
+    const nx = p.x + shift;
+    const lead = Math.sign(shift) * edge;
+    if (this.segs.some((o) => BODY_PROBES.some((g) => crosses(p.x + lead, p.y - h * g, nx + lead, p.y - h * g, o)))) return;
+    p.x = nx;
+    if (p.vx * shift < 0) p.vx = 0;
   }
 
   private ko(p: Player) {
@@ -1334,6 +1418,18 @@ export class GameEngine {
         this.burst(px, py, s.color, 6, 0.25);
         return false;
       }
+      // closed sides: shots stop at the edge (the bomb bounces off)
+      if (this.closedSides && (s.x < 0 || s.x > this.ar)) {
+        if (s.kind === "bomb") {
+          s.x = Math.min(this.ar, Math.max(0, s.x));
+          s.vx = -s.vx * 0.6;
+        } else {
+          const ex = Math.min(this.ar, Math.max(0, s.x));
+          if (s.kind === "rocket") this.explode(ex, s.y, "rocket", owner);
+          else this.burst(ex, s.y, s.color, 6, 0.25);
+          return false;
+        }
+      }
       const r = def.r * h;
       for (const q of this.players) {
         if (q.id === s.owner || !this.canBeHit(q)) continue;
@@ -1438,6 +1534,7 @@ export class GameEngine {
       cracks: this.breakables.filter((b) => b.hp > 0 && b.hp < BREAK_HP).map((b) => ({ pts: b.pts, dmg: 1 - b.hp / BREAK_HP, flash: now - b.hitAt })),
       items: this.boxes.map((b) => ({ kind: b.kind, x: b.x, y: b.y, left: BOX_LIFE - (now - b.born) })),
       blasts: this.blasts.map((b) => ({ x: b.x, y: b.y, r: b.r, color: b.color, age: now - b.born })),
+      closedSides: this.closedSides,
     };
   }
 }

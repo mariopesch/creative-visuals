@@ -124,11 +124,11 @@ export function connectRelay(opts: {
 }
 
 /** Addresses under which phones can reach the relay server (asks the server). */
-export async function fetchRelayInfo(base: string): Promise<{ addresses: string[]; port: string; protocol: string } | null> {
+export async function fetchRelayInfo(base: string): Promise<{ addresses: string[]; port: string; protocol: string; publicUrl?: string | null } | null> {
   try {
     const r = await fetch(`${base}/api/game/info`, { cache: "no-store" });
     if (!r.ok) return null;
-    return (await r.json()) as { addresses: string[]; port: string; protocol: string };
+    return (await r.json()) as { addresses: string[]; port: string; protocol: string; publicUrl?: string | null };
   } catch {
     return null;
   }
